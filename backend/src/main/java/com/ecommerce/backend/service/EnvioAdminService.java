@@ -50,10 +50,9 @@ public class EnvioAdminService {
         var row=rows.getFirst();
         if(!"PAGADO".equals(row.get("estado"))) throw new BadRequestException("Solo se despachan pedidos con pago confirmado.");
         boolean recojo="RECOJO".equals(row.get("modalidad_entrega"));
-        String current=Objects.toString(row.get("estado_entrega"),"PENDIENTE");
         var allowed=recojo ? List.of("PENDIENTE","PREPARANDO","LISTO_RECOJO","RETIRADO") : List.of("PENDIENTE","PREPARANDO","ENVIADO","ENTREGADO");
-        if(!allowed.contains(estado) || allowed.indexOf(estado)<allowed.indexOf(current) || allowed.indexOf(estado)>allowed.indexOf(current)+1)
-            throw new BadRequestException("Actualiza la entrega en orden, sin retroceder ni saltar etapas.");
+        if(!allowed.contains(estado))
+            throw new BadRequestException("Estado de entrega no válido para esta modalidad.");
         if(!recojo && List.of("ENVIADO","ENTREGADO").contains(estado) && (blank(transportista) || blank(codigo)))
             throw new BadRequestException("Para despachar indica transportista y código de seguimiento.");
         int updated=jdbc.update("UPDATE rya.pedidos SET estado_entrega=?,transportista_seguimiento=?,codigo_seguimiento=?,updated_at=GREATEST(CURRENT_TIMESTAMP, updated_at + INTERVAL '0.001' SECOND) WHERE id=? AND updated_at=?",estado,recojo?null:clean(transportista),recojo?null:clean(codigo),id,version);
