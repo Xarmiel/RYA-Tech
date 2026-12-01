@@ -51,6 +51,12 @@ public class AdminOperationsController {
         service.cancel(id, data.motivo(), UUID.fromString(jwt.getSubject()));
     }
 
+    @PostMapping("/pedidos/{id}/pagar")
+    public void markPaid(@PathVariable UUID id, @RequestBody(required = false) Map<String, String> data, @AuthenticationPrincipal Jwt jwt) {
+        String reason = data != null ? data.get("motivo") : null;
+        service.markPaid(id, reason, UUID.fromString(jwt.getSubject()));
+    }
+
     @GetMapping("/resenas")
     public Map<String, Object> reviews(@RequestParam(defaultValue = "") @Size(max = 30) String estado,
             @RequestParam(defaultValue = "0") @Min(0) @Max(100000) int page) {
