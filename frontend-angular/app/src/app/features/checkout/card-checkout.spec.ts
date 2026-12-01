@@ -10,9 +10,9 @@ describe('Secure card checkout',()=>{
  let fixture:any,component:any,api:any,settings:any,form:any,cvv:any,sdk:any,pay:any;
  const card={id:'saved-1',lastFour:'1234',brand:'Visa',paymentMethodId:'visa',paymentTypeId:'debit_card',expirationMonth:12,expirationYear:2035,securityCodeLength:3};
  beforeEach(async()=>{
-  api={savedCards:vi.fn(()=>of([card])),saveCard:vi.fn(()=>of(card))};cvv={unmount:vi.fn()};
+  api={savedCards:vi.fn(()=>of([card])),saveCard:vi.fn(()=>of(card))};cvv={unmount:vi.fn(),update:vi.fn(),on:vi.fn(),mount:vi.fn(()=>{cvv.on.mock.calls.findLast((args:any[])=>args[0]==='ready')?.[1]();return cvv;})};
   form={unmount:vi.fn(),getCardFormData:()=>({token:'one-time-token',paymentMethodId:'visa',installments:'1',identificationType:'DNI',identificationNumber:'12345678'})};
-  sdk={cardForm:vi.fn((s:any)=>{settings=s;return form;}),fields:{create:vi.fn(()=>({mount:()=>cvv})),createCardToken:vi.fn(()=>Promise.resolve({id:'fresh-token'}))}};
+  sdk={cardForm:vi.fn((s:any)=>{settings=s;return form;}),fields:{create:vi.fn(()=>cvv),createCardToken:vi.fn(()=>Promise.resolve({id:'fresh-token'}))}};
   vi.stubGlobal('MercadoPago',vi.fn(function(){return sdk;}));
   TestBed.configureTestingModule({imports:[CardCheckout],providers:[{provide:CheckoutService,useValue:api}]});
   fixture=TestBed.createComponent(CardCheckout);component=fixture.componentInstance;
@@ -23,6 +23,27 @@ describe('Secure card checkout',()=>{
  it('displays only masked numbers and obtains a fresh CVV token for every payment',async()=>{
   expect(fixture.nativeElement.textContent).toContain('XXXX-XXXX-XXXX-1234');await component.paySaved();
   expect(sdk.fields.createCardToken).toHaveBeenCalledWith({cardId:'saved-1'});expect(pay).toHaveBeenCalledWith(expect.objectContaining({savedCardId:'saved-1',token:'fresh-token',paymentTypeId:'debit_card'}));expect(api.saveCard).not.toHaveBeenCalled();
+ });
+ it('waits for the secure CVV field before permitting a saved-card payment',async()=>{
+  cvv.mount.mockImplementation(()=>cvv);cvv.on.mockClear();component.choose(card);fixture.detectChanges();
+  expect(component.cvvReady()).toBe(false);expect(fixture.nativeElement.querySelector('.saved-payment .button-primary').disabled).toBe(true);
+  await component.paySaved();expect(sdk.fields.createCardToken).not.toHaveBeenCalled();
+  cvv.on.mock.calls.find((args:any[])=>args[0]==='ready')[1]();fixture.detectChanges();
+  expect(fixture.nativeElement.querySelector('.saved-payment .button-primary').disabled).toBe(false);
+  await component.paySaved();expect(pay).toHaveBeenCalled();
+ });
+ it('reports a CVV mounting failure and lets the user retry without charging',async()=>{
+  cvv.mount.mockImplementationOnce(()=>{throw new Error('mount failed');});component.choose(card);fixture.detectChanges();
+  expect(component.cvvReady()).toBe(false);expect(component.error()).toContain('CVV');await component.paySaved();expect(pay).not.toHaveBeenCalled();
+  (fixture.nativeElement.querySelector('.saved-payment .text-action') as HTMLButtonElement).click();fixture.detectChanges();
+  expect(component.cvvReady()).toBe(true);expect(component.error()).toBe('');
+ });
+ it('ignores ready events from an obsolete CVV field after opening a new card form',()=>{
+  const ready=cvv.on.mock.calls.find((args:any[])=>args[0]==='ready')[1];component.openNew();ready();
+  expect(component.cvvReady()).toBe(false);expect(component.selected()).toBeNull();
+ });
+ it('configures four-digit security codes for cards that require them',()=>{
+  component.choose({...card,securityCodeLength:4});expect(cvv.update).toHaveBeenLastCalledWith({settings:{mode:'mandatory',length:4}});
  });
  it('uses iframe fields for new cards and never saves without consent',async()=>{
   component.openNew();expect(settings.iframe).toBe(true);expect(fixture.nativeElement.querySelector('#rya-card-number').tagName).toBe('DIV');

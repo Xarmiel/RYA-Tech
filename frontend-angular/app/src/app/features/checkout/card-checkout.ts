@@ -12,10 +12,11 @@ export class CardCheckout implements AfterViewInit,OnDestroy {
  private readonly api=inject(CheckoutService);private readonly cdr=inject(ChangeDetectorRef);private readonly element=inject(ElementRef);private readonly destroyRef=inject(DestroyRef);
  protected readonly cards=signal<SavedPaymentCard[]>([]);protected readonly selected=signal<SavedPaymentCard|null>(null);
  protected readonly loading=signal(true);protected readonly busy=signal(false);protected readonly error=signal('');protected readonly drawer=signal(false);protected readonly uncertain=signal(false);
+ protected readonly cvvReady=signal(false);
  protected remember=false;private mp:any;private cardForm:any;private cvv:any;private methods:any[]=[];private destroyed=false;private generation=0;private returnFocus:HTMLElement|null=null;
  ngAfterViewInit():void{void this.refresh();}
  ngOnDestroy():void{this.destroyed=true;this.generation++;this.cleanup();}
- private cleanup():void{try{this.cardForm?.unmount();this.cvv?.unmount();}catch{}this.cardForm=null;this.cvv=null;this.methods=[];}
+ private cleanup():void{this.cvvReady.set(false);for(const field of [this.cardForm,this.cvv]){try{field?.unmount();}catch{}}this.cardForm=null;this.cvv=null;this.methods=[];}
  private sdk():any{if(!this.mp){const ctor=(globalThis as any).MercadoPago;if(!ctor)throw new Error('No se pudo cargar el formulario seguro. Revisa tu conexión.');this.mp=new ctor(this.session().publicKey,{locale:'es-PE'});}return this.mp;}
  private setBusy(value:boolean):void{this.busy.set(value);this.busyChange.emit(value);}
  protected async refresh():Promise<void>{
@@ -26,7 +27,17 @@ export class CardCheckout implements AfterViewInit,OnDestroy {
  }
  protected choose(card:SavedPaymentCard|null):void{
   if(this.disabled()||this.busy())return;this.generation++;this.cleanup();this.selected.set(card);this.drawer.set(false);this.cdr.detectChanges();
-  if(card){try{this.cvv=this.sdk().fields.create('securityCode',{placeholder:'CVV',style:this.fieldStyle()}).mount('rya-saved-cvv');this.cvv.update?.({settings:{mode:'mandatory',length:card.securityCodeLength===4?4:3}});}catch{this.error.set('No se pudo preparar el CVV seguro. Selecciona la tarjeta nuevamente.');}}
+  if(card){
+   const generation=this.generation;
+   this.error.set('');
+   try{
+    this.cvv=this.sdk().fields.create('securityCode',{placeholder:'CVV',srLabel:'Código de seguridad (CVV)',ariaRequired:true,style:this.fieldStyle()});
+    this.cvv.on('ready',()=>{if(!this.destroyed&&generation===this.generation)this.cvvReady.set(true);});
+    this.cvv.on('error',()=>{if(!this.destroyed&&generation===this.generation){this.cvvReady.set(false);this.error.set('No se pudo cargar el CVV seguro. Vuelve a preparar el campo para continuar.');}});
+    this.cvv.mount('rya-saved-cvv');
+    this.cvv.update({settings:{mode:'mandatory',length:card.securityCodeLength===4?4:3}});
+   }catch{this.cvvReady.set(false);this.error.set('No se pudo preparar el CVV seguro. Vuelve a preparar el campo para continuar.');}
+  }
  }
  protected openNew():void{
   if(this.disabled()||this.busy()||this.uncertain())return;this.returnFocus=document.activeElement as HTMLElement;this.generation++;this.cleanup();this.selected.set(null);this.remember=false;this.drawer.set(true);this.error.set('');this.cdr.detectChanges();
@@ -48,7 +59,7 @@ export class CardCheckout implements AfterViewInit,OnDestroy {
    this.element.nativeElement.querySelector('.card-drawer h3')?.focus();
   }catch(error:any){this.error.set(error.message||'No se pudo cargar el formulario seguro.');}
  }
- private fieldStyle():any{return {color:getComputedStyle(this.element.nativeElement).getPropertyValue('--text').trim()||'#111827',fontSize:'16px',fontFamily:'Arial'};}
+ private fieldStyle():any{const style=getComputedStyle(this.element.nativeElement);return {color:style.getPropertyValue('--text').trim()||'#111827',fontSize:'16px',fontFamily:style.fontFamily||'Arial',height:'100%',width:'100%',padding:'0'};}
  protected closeDrawer():void{
   if(this.busy()||this.disabled())return;this.generation++;this.cleanup();this.drawer.set(false);this.cdr.detectChanges();this.returnFocus?.focus();
   if(this.cards().length)this.choose(this.cards()[0]);
@@ -86,7 +97,7 @@ export class CardCheckout implements AfterViewInit,OnDestroy {
   }
  }
  protected async paySaved():Promise<void>{
-  const card=this.selected();if(!card||this.busy()||this.disabled()||!this.cvv)return;
+  const card=this.selected();if(!card||this.busy()||this.disabled()||!this.cvv||!this.cvvReady())return;
   this.setBusy(true);this.error.set('');
   try{const token=await this.sdk().fields.createCardToken({cardId:card.id});if(this.destroyed)return;this.setBusy(false);
    this.pay.emit({savedCardId:card.id,token:token.id,paymentMethodId:card.paymentMethodId,paymentTypeId:card.paymentTypeId,installments:1});

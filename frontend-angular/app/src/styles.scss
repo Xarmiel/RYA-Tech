@@ -97,3 +97,13 @@ button:disabled { cursor: not-allowed; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+// Mercado Pago injects these iframes outside Angular's template encapsulation.
+// Keep the secure input inside the 48px field instead of its default iframe height.
+app-card-checkout .secure-field iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  border: 0;
+}

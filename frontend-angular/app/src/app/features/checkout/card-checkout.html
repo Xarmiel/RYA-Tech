@@ -8,7 +8,7 @@
    </button>
   }</div>} @else {<p>Agrega una tarjeta de débito o crédito para realizar tu compra.</p>}
   <div class="wallet-actions"><button type="button" class="button button-secondary" (click)="openNew()" [disabled]="busy()||disabled()||uncertain()"><span class="material-symbols-rounded" aria-hidden="true">add_card</span>{{cards().length?'Agregar otra tarjeta':'Agregar tarjeta'}}</button><button type="button" class="text-action" (click)="refresh()" [disabled]="busy()||disabled()">Actualizar tarjetas</button></div>
-  @if(selected();as card){<div class="saved-payment"><label for="rya-saved-cvv">Código de seguridad (CVV)</label><div id="rya-saved-cvv" class="secure-field"></div><p>Mercado Pago solicita el CVV en cada compra. Pago en una cuota.</p><button type="button" class="button button-primary" (click)="paySaved()" [disabled]="busy()||disabled()">{{busy()||disabled()?'Procesando…':'Pagar'}} {{session().total | currency:'PEN':'symbol':'1.2-2':'es-PE'}}</button></div>}
+  @if(selected();as card){<div class="saved-payment"><span id="saved-cvv-label">Código de seguridad (CVV)</span><div id="rya-saved-cvv" class="secure-field" aria-labelledby="saved-cvv-label" [attr.aria-busy]="!cvvReady()"></div>@if(!cvvReady()){<p role="status">El campo CVV todavía no está listo.</p><button type="button" class="text-action" (click)="choose(card)" [disabled]="busy()||disabled()">Volver a preparar el CVV</button>}<p>Mercado Pago solicita el CVV en cada compra. Pago en una cuota.</p><button type="button" class="button button-primary" (click)="paySaved()" [disabled]="busy()||disabled()||!cvvReady()">{{busy()||disabled()?'Procesando…':'Pagar'}} {{session().total | currency:'PEN':'symbol':'1.2-2':'es-PE'}}</button></div>}
  }
  @if(drawer()){
   <div class="card-overlay" (click)="closeDrawer()"></div>
@@ -18,7 +18,7 @@
    @if(error()){<p role="alert" class="card-message">{{error()}}</p>}
    <form id="rya-new-card"><fieldset [disabled]="busy()||disabled()||uncertain()">
     <label>Número de tarjeta<div id="rya-card-number" class="secure-field"></div></label>
-    <div class="card-grid"><label>Vencimiento<div id="rya-card-expiration" class="secure-field"></div></label><label>Código de seguridad<div id="rya-card-cvv" class="secure-field"></div></label></div>
+    <div class="card-grid"><label>Vencimiento<div id="rya-card-expiration" class="secure-field"></div></label><label>Código de seguridad (CVV)<div id="rya-card-cvv" class="secure-field"></div></label></div>
     <label>Titular<input id="rya-card-name" autocomplete="cc-name"></label>
     <label>Correo del titular<input id="rya-card-email" type="email" [value]="email()" autocomplete="email"></label>
     <div class="card-grid"><label>Documento<select id="rya-card-doc-type"></select></label><label>Número<input id="rya-card-doc" autocomplete="off"></label></div>
