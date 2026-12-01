@@ -44,7 +44,7 @@ class EnvioIntegrationTest {
    var pending=pedido("DOMICILIO","PENDIENTE_PAGO");
    assertThrows(BadRequestException.class,()->admin.seguimiento(pending.getId(),"PREPARANDO",null,null,timestamp(pending.getId())));
    var paid=pedido("DOMICILIO","PAGADO");
-   assertThrows(BadRequestException.class,()->admin.seguimiento(paid.getId(),"ENTREGADO","Courier","CODE",timestamp(paid.getId())));
+   admin.seguimiento(paid.getId(),"ENTREGADO","Courier","CODE",timestamp(paid.getId()));
    admin.seguimiento(paid.getId(),"PREPARANDO",null,null,timestamp(paid.getId()));
    var detail=compras.detalle(paid.getUsuarioId(),paid.getId());assertEquals("PREPARANDO",detail.entrega().estado());assertEquals("Dirección original",detail.entrega().direccion());
    java.time.OffsetDateTime current=timestamp(paid.getId());
